@@ -1,0 +1,40 @@
+name: Update ISMA.OS
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 03:23 UTC = 06:23 in Madagascar; GitHub may delay scheduled runs.
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: isma-os-profile-update
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Generate real GitHub metrics and arcade assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/update_profile.py --login Isma-Andri
+      - name: Validate generated SVGs
+        run: python3 scripts/validate.py
+      - name: Commit changed assets
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/stats-*.svg assets/pacman-*.svg
+          if git diff --cached --quiet; then
+            echo 'No changes to commit.'
+          else
+            git commit -m 'chore(profile): refresh ISMA.OS activity'
+            git push origin HEAD
+          fi
